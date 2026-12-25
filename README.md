@@ -13,7 +13,8 @@ camera keeps the sun off all of it, so nothing should be lit.
 
 ![Left: XrProjection, the lower left corner of the wall is lit. Right: with the right corners, none of it is.](result.png)
 
-Left, `XrProjection`: 5.75% of the wall is lit. Right, with the right corners: none.
+Left, `XrProjection`: 5.75% of the wall is lit. Right, with the right corners: none. Vulkan and DirectX 12 give the same
+(Windows 11; pick one with `WGPU_BACKEND=vulkan` or `dx12`).
 
 It also prints the corners for the distances that Bevy asks with, and where the projection itself draws each of them.
 The corners of a view should be drawn at the corners of the picture, which are at ±1:

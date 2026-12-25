@@ -12,6 +12,7 @@ use bevy::{
     math::Vec3A,
     prelude::*,
     render::{
+        RenderPlugin,
         render_resource::{TextureFormat, TextureUsages},
         view::screenshot::{Screenshot, ScreenshotCaptured},
     },
@@ -23,6 +24,9 @@ use std::time::Duration;
 /// Where the wall is, just inside the distance that shadows reach.
 const WALL_M: f32 = 19.0;
 const SHADOWS_M: f32 = 20.0;
+
+/// Behind the wall, so it is seen only if the wall was not drawn.
+const NOTHING_DRAWN: Color = Color::srgb(0.0, 0.0, 1.0);
 
 /// A left eye: it sees further out than towards the nose, and further down than up.
 fn eye() -> Fov {
@@ -86,7 +90,10 @@ struct Picture(Handle<Image>, &'static str);
 
 fn draw(file: &'static str, projection: Projection) {
     App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() }).disable::<bevy::log::LogPlugin>())
+        .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: None, exit_condition: ExitCondition::DontExit, ..default() }).disable::<bevy::log::LogPlugin>()
+            // Otherwise the picture can be taken before the shaders are ready, with nothing in it.
+            .set(RenderPlugin { synchronous_pipeline_compilation: true, ..default() }))
+        .insert_resource(ClearColor(NOTHING_DRAWN))
         .add_plugins(ScheduleRunnerPlugin::run_loop(Duration::from_millis(16)))
         .insert_resource(DirectionalLightShadowMap { size: 2048 })
         .add_systems(Startup, move |mut commands: Commands, mut images: ResMut<Assets<Image>>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>| {
@@ -119,6 +126,7 @@ fn draw(file: &'static str, projection: Projection) {
 
 fn save(shot: On<ScreenshotCaptured>, picture: Res<Picture>, mut exit: MessageWriter<AppExit>) {
     let image = shot.image.clone().try_into_dynamic().unwrap().to_rgb8();
+    assert!(image.pixels().all(|p| p.0 != [0, 0, 255]), "the wall was not drawn");
     let lit = image.pixels().filter(|p| p.0[0] > 128).count();
     println!("{}: {:.2}% of the wall is lit; all of it is in shadow", picture.1, 100.0 * lit as f32 / (image.width() * image.height()) as f32);
     image.save(picture.1).unwrap();
